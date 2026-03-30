@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, AreaChart, Area, CartesianGrid, Legend
+  PieChart, Pie, Cell, CartesianGrid, Legend
 } from 'recharts';
 import { Map as MapLibreMap } from 'react-map-gl/maplibre';
 import { DeckGL } from '@deck.gl/react';
@@ -17,7 +17,6 @@ import {
   getStrikesByCountry, pairStrikesWithAlerts,
   getTotalProjectiles, getWeaponBreakdown,
 } from '../data/iranianStrikes';
-import { fetchGdeltTimeline, type GdeltTimelinePoint } from '../data/gdeltNews';
 import { useLang } from '../i18n/LangContext';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -72,7 +71,6 @@ export default function IranStrikes({ alerts, filters }: IranStrikesProps) {
   const { lang } = useLang();
   const [activeSection, setActiveSection] = useState<Section>('overview');
   const [expandedOp, setExpandedOp] = useState<string | null>(null);
-  const [gdeltData, setGdeltData] = useState<GdeltTimelinePoint[]>([]);
   const [viewState, setViewState] = useState<MapViewState>(WORLD_VIEW);
 
   const strikes = useMemo(() => {
@@ -85,11 +83,6 @@ export default function IranStrikes({ alerts, filters }: IranStrikesProps) {
   const paired = useMemo(() => pairStrikesWithAlerts(strikes, alerts), [strikes, alerts]);
   const totalProjectiles = useMemo(() => getTotalProjectiles(strikes), [strikes]);
   const weaponBreakdown = useMemo(() => getWeaponBreakdown(strikes), [strikes]);
-
-  // Fetch GDELT timeline
-  useEffect(() => {
-    fetchGdeltTimeline('2017-01-01', '2025-12-31').then(setGdeltData);
-  }, []);
 
   // Total casualties
   const totalKilled = strikes.reduce((s, st) => s + (st.killed || 0), 0);
@@ -146,24 +139,17 @@ export default function IranStrikes({ alerts, filters }: IranStrikesProps) {
     )
   , [strikes]);
 
-  // Timeline data combining operations with GDELT
-  const timelineData = useMemo(() => {
-    const dateMap = new globalThis.Map<string, { date: string; projectiles: number; gdelt: number }>();
-
-    for (const s of strikes) {
-      const d = s.date;
-      if (!dateMap.has(d)) dateMap.set(d, { date: d, projectiles: 0, gdelt: 0 });
-      dateMap.get(d)!.projectiles += s.totalProjectiles;
-    }
-
-    for (const g of gdeltData) {
-      const d = g.date.slice(0, 10);
-      if (!dateMap.has(d)) dateMap.set(d, { date: d, projectiles: 0, gdelt: 0 });
-      dateMap.get(d)!.gdelt = g.value;
-    }
-
-    return [...dateMap.values()].sort((a, b) => a.date.localeCompare(b.date));
-  }, [strikes, gdeltData]);
+  // Timeline data — one bar per operation (no GDELT noise)
+  const opsTimeline = useMemo(() =>
+    strikes.map(s => ({
+      name: lang === 'he'
+        ? (s.operationNameHe || formatDate(s.date, lang))
+        : (s.operationName || formatDate(s.date, lang)),
+      date: s.date,
+      projectiles: s.totalProjectiles,
+      countries: lang === 'he' ? s.targetCountriesHe.join(', ') : s.targetCountries.join(', '),
+    }))
+  , [strikes, lang]);
 
   // deck.gl layers for world map
   const arcLayer = useMemo(() => new ArcLayer({
@@ -313,22 +299,31 @@ export default function IranStrikes({ alerts, filters }: IranStrikesProps) {
             ))}
           </div>
 
-          {/* Timeline with GDELT overlay */}
-          {timelineData.length > 0 && (
+          {/* Operations timeline bar chart */}
+          {opsTimeline.length > 0 && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
               <h3 className="text-sm font-semibold text-gray-700 mb-3">
-                {lang === 'he' ? 'ציר זמן: מבצעים + כיסוי תקשורתי (GDELT)' : 'Timeline: Operations + News Volume (GDELT)'}
+                {lang === 'he' ? 'קליעים לפי מבצע' : 'Projectiles by Operation'}
               </h3>
-              <ResponsiveContainer width="100%" height={220}>
-                <AreaChart data={timelineData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 9 }} tickFormatter={(d: string) => formatDate(d, lang)} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 9 }} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 9 }} />
-                  <Tooltip />
-                  <Area yAxisId="right" type="monotone" dataKey="gdelt" stroke="#94a3b8" fill="#f1f5f9" fillOpacity={0.5} name={lang === 'he' ? 'כיסוי תקשורתי' : 'News Volume'} />
-                  <Bar yAxisId="left" dataKey="projectiles" fill="#ef4444" name={lang === 'he' ? 'קליעים' : 'Projectiles'} />
-                </AreaChart>
+              <ResponsiveContainer width="100%" height={Math.max(220, opsTimeline.length * 36)}>
+                <BarChart data={opsTimeline} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    width={140}
+                    tick={{ fontSize: 10 }}
+                  />
+                  <Tooltip
+                    formatter={(v: any) => [Number(v).toLocaleString(), lang === 'he' ? 'קליעים' : 'Projectiles']}
+                    labelFormatter={(name: any) => {
+                      const op = opsTimeline.find(o => o.name === String(name));
+                      return op ? `${name}\n${formatDate(op.date, lang)} · ${op.countries}` : String(name);
+                    }}
+                  />
+                  <Bar dataKey="projectiles" fill="#ef4444" radius={[0, 4, 4, 0]} />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           )}
