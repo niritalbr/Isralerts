@@ -74,7 +74,7 @@ export interface FilterState {
   preset: DatePreset;
 }
 
-export type DatePreset = 'all' | 'oct7' | 'last_year' | 'last_month' | 'last_week' | 'last_24h' | 'custom';
+export type DatePreset = 'all' | 'oct7' | 'im_klavia' | 'shaagat_haari' | 'last_year' | 'last_month' | 'last_week' | 'last_24h' | 'custom';
 
 export type Lang = 'he' | 'en';
 

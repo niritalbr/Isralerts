@@ -42,6 +42,8 @@ const translations = {
   // Date presets
   allTime: { he: 'כל הזמנים', en: 'All Time' },
   sinceOct7: { he: 'מ-7 באוקטובר', en: 'Since Oct 7' },
+  imKlavia: { he: 'עם כלביא', en: 'Im Klavia' },
+  shaagatHaari: { he: 'שאגת הארי', en: 'Shaagat HaAri' },
   lastYear: { he: 'שנה אחרונה', en: 'Last Year' },
   lastMonth: { he: 'חודש אחרון', en: 'Last Month' },
   lastWeek: { he: 'שבוע אחרון', en: 'Last Week' },

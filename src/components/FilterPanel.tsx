@@ -22,6 +22,8 @@ export default function FilterPanel({ filters, onChange, zones }: FilterPanelPro
   const presets: { key: DatePreset; label: string }[] = [
     { key: 'all', label: t('allTime', lang) },
     { key: 'oct7', label: t('sinceOct7', lang) },
+    { key: 'im_klavia', label: t('imKlavia', lang) },
+    { key: 'shaagat_haari', label: t('shaagatHaari', lang) },
     { key: 'last_year', label: t('lastYear', lang) },
     { key: 'last_month', label: t('lastMonth', lang) },
     { key: 'last_week', label: t('lastWeek', lang) },
@@ -39,6 +41,13 @@ export default function FilterPanel({ filters, onChange, zones }: FilterPanelPro
         break;
       case 'oct7':
         dateFrom = '2023-10-07';
+        break;
+      case 'im_klavia':
+        dateFrom = '2025-06-13';
+        onChange({ ...filters, preset, dateFrom: '2025-06-13', dateTo: '2025-06-24' });
+        return;
+      case 'shaagat_haari':
+        dateFrom = '2026-02-28';
         break;
       case 'last_year': {
         const d = new Date(now);
